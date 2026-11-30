@@ -1,11 +1,66 @@
 #!/bin/zsh
 
 # The script loads the configuration files from the repository to the user's home directory.
+#
+# Usage:
+#   ./Scripts/LoadConfigurationFiles.sh [--env <environment>]
+#
+#   --env <environment>  Which machine environment's configuration to load.
+#                        Only the shell (.zshrc) configuration is environment
+#                        specific. Karabiner and Hammerspoon are shared by all
+#                        machines and are not affected by this option.
+#                        Defaults to "default".
+#
+# The .zshrc of an environment is stored at:
+#   Shell/oh-my-zsh/<environment>/.zshrc
+
+DEFAULT_ENV="default"
+ENVIRONMENT=""
+SCRIPT_NAME="$0"
+
+print_usage() {
+  echo "Usage: $(basename "${SCRIPT_NAME}") [--env <environment>]"
+  echo "  --env <environment>  Machine environment name (default: ${DEFAULT_ENV})"
+  echo "                       Loads Shell/oh-my-zsh/<environment>/.zshrc"
+}
+
+# Parse arguments
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --env)
+      if [ -z "$2" ]; then
+        echo "Error: --env requires a value"
+        print_usage
+        exit 1
+      fi
+      ENVIRONMENT="$2"
+      shift 2
+      ;;
+    --env=*)
+      ENVIRONMENT="${1#--env=}"
+      shift
+      ;;
+    -h|--help)
+      print_usage
+      exit 0
+      ;;
+    *)
+      echo "Error: unknown argument '$1'"
+      print_usage
+      exit 1
+      ;;
+  esac
+done
+
+if [ -z "$ENVIRONMENT" ]; then
+  ENVIRONMENT="$DEFAULT_ENV"
+fi
+
 CURRENT_PATH=$(pwd)
 SCRIPT_PATH=$(dirname "$0")
 echo "Move to ${SCRIPT_PATH}"
-cd $SCRIPT_PATH
-REPOSITORY_PATH=$(git rev-parse --show-toplevel) 
+cd "$SCRIPT_PATH"
+REPOSITORY_PATH=$(git rev-parse --show-toplevel)
 
 # Shared functions
 # Restart application function with its name
@@ -48,17 +103,32 @@ restart_karabiner_console_user_server() {
   return 0
 }
 
-# Oh my zsh
+# Oh my zsh (environment specific)
 OH_MY_ZSH_LOCATION_IN_PROJECT="${REPOSITORY_PATH}/Shell/oh-my-zsh"
-cp -f "${OH_MY_ZSH_LOCATION_IN_PROJECT}/.zshrc" ~/.zshrc
+ZSH_CONFIG_FILE="${OH_MY_ZSH_LOCATION_IN_PROJECT}/${ENVIRONMENT}/.zshrc"
 
-# Karabiner-Elements
+echo "Environment: ${ENVIRONMENT}"
+
+if [ -f "$ZSH_CONFIG_FILE" ]; then
+  cp -f "$ZSH_CONFIG_FILE" ~/.zshrc
+  echo "Load ~/.zshrc from ${ZSH_CONFIG_FILE}"
+else
+  echo "Warning: ${ZSH_CONFIG_FILE} not found, skip updating ~/.zshrc"
+  echo "         Available environments:"
+  if [ -d "$OH_MY_ZSH_LOCATION_IN_PROJECT" ]; then
+    for dir in "$OH_MY_ZSH_LOCATION_IN_PROJECT"/*(N/); do
+      echo "           - $(basename "$dir")"
+    done
+  fi
+fi
+
+# Karabiner-Elements (shared by all environments)
 ln -snf "${REPOSITORY_PATH}/Karabiner/karabiner" ~/.config/karabiner
 restart_karabiner_console_user_server
 
-# Hammerspoon
+# Hammerspoon (shared by all environments)
 ln -snf "${REPOSITORY_PATH}/Hammerspoon/.hammerspoon" ~/.hammerspoon
 restart_app "Hammerspoon"
 
 echo "Back to ${CURRENT_PATH}"
-cd $CURRENT_PATH
+cd "$CURRENT_PATH"
