@@ -24,13 +24,37 @@ restart_app() {
   echo "Start $app_name"
 }
 
+# Restart Karabiner-Elements console user server.
+# The launchd label changed in newer Karabiner-Elements versions, so try the
+# versioned label first and fall back to the legacy one.
+restart_karabiner_console_user_server() {
+  local uid
+  uid=$(id -u)
+  local candidates=(
+    "org.pqrs.service.agent.Karabiner-Console-User-Server-v3"
+    "org.pqrs.service.agent.Karabiner-Console-User-Server"
+    "org.pqrs.karabiner.karabiner_console_user_server"
+  )
+
+  for service in "${candidates[@]}"; do
+    if launchctl print "gui/${uid}/${service}" >/dev/null 2>&1; then
+      launchctl kickstart -k "gui/${uid}/${service}"
+      echo "Restart Karabiner service ${service}"
+      return 0
+    fi
+  done
+
+  echo "Karabiner-Elements service not found, skip restarting it"
+  return 0
+}
+
 # Oh my zsh
-OH_MY_ZSH_LOCATION_IN_PROJECT="${REPOSITORY_PATH}/shell/oh-my-zsh"
-cp -f $OH_MY_ZSH_LOCATION_IN_PROJECT/.zshrc ~/.zshrc
+OH_MY_ZSH_LOCATION_IN_PROJECT="${REPOSITORY_PATH}/Shell/oh-my-zsh"
+cp -f "${OH_MY_ZSH_LOCATION_IN_PROJECT}/.zshrc" ~/.zshrc
 
 # Karabiner-Elements
 ln -snf "${REPOSITORY_PATH}/Karabiner/karabiner" ~/.config/karabiner
-launchctl kickstart -k gui/`id -u`/org.pqrs.karabiner.karabiner_console_user_server
+restart_karabiner_console_user_server
 
 # Hammerspoon
 ln -snf "${REPOSITORY_PATH}/Hammerspoon/.hammerspoon" ~/.hammerspoon

@@ -4,7 +4,7 @@
 
 REPOSITORY_PATH=$(git rev-parse --show-toplevel) 
 
-OH_MY_ZSH_LOCATION_IN_PROJECT="${REPOSITORY_PATH}/shell/oh-my-zsh"
+OH_MY_ZSH_LOCATION_IN_PROJECT="${REPOSITORY_PATH}/Shell/oh-my-zsh"
 
 echo $REPOSITORY_PATH
 echo $OH_MY_ZSH_LOCATION_IN_PROJECT
